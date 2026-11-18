@@ -1,0 +1,35 @@
+# Isolated Container for Unitree Go1 Quadruped
+# Keeps Unitree Go1 SDK / Boost / LCM / CycloneDDS isolated in its own ROS_DISTRO (default: humble)
+# without conflicting with Tracer 1.0 or workstation ROS 2 upgrades.
+
+ARG ROS_DISTRO=humble
+FROM ros:${ROS_DISTRO}-ros-base
+
+ARG ROS_DISTRO
+ENV ROS_DISTRO=${ROS_DISTRO} \
+    ROS_DOMAIN_ID=22 \
+    RMW_IMPLEMENTATION=rmw_cyclonedds_cpp \
+    UNITREE_GO1_IP=192.168.123.161 \
+    DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    cmake \
+    git \
+    libboost-all-dev \
+    liblcm-dev \
+    python3-colcon-common-extensions \
+    ros-${ROS_DISTRO}-rmw-cyclonedds-cpp \
+    ros-${ROS_DISTRO}-rosbridge-server \
+    ros-${ROS_DISTRO}-geometry-msgs \
+    ros-${ROS_DISTRO}-sensor-msgs \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY robots/unitree_go1 /ros2_ws/src/unitree_go1_agent_bridge
+
+WORKDIR /ros2_ws
+EXPOSE 9092
+
+CMD ["/bin/bash", "-c", "source /opt/ros/${ROS_DISTRO}/setup.bash && \
+    ros2 launch rosbridge_server rosbridge_websocket_launch.xml port:=9092 & \
+    python3 /ros2_ws/src/unitree_go1_agent_bridge/go1_skill_bridge_node.py"]

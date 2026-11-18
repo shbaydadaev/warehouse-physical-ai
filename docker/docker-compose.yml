@@ -1,0 +1,123 @@
+# Multi-Container Physical AI Warehouse Stack
+# Supports independent ROS 2 distributions per robot container + Physics Simulation profiles!
+# Examples:
+#   TRACER_ROS_DISTRO=jazzy  GO1_ROS_DISTRO=humble docker compose -f docker/docker-compose.yml up --build
+#   docker compose -f docker/docker-compose.yml --profile sim up --build
+#   docker compose -f docker/docker-compose.yml --profile edge-vlm up --build
+
+services:
+  tracer_amr:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.tracer
+      args:
+        ROS_DISTRO: ${TRACER_ROS_DISTRO:-jazzy}
+    image: warehouse/tracer-amr:${TRACER_ROS_DISTRO:-jazzy}
+    container_name: tracer_amr_ros2
+    environment:
+      - ROS_DISTRO=${TRACER_ROS_DISTRO:-jazzy}
+      - ROS_DOMAIN_ID=11
+      - CAN_DEVICE=${TRACER_CAN_DEVICE:-can0}
+    ports:
+      - "9091:9091"
+    networks:
+      - tracer_dds_net
+      - agent_bridge_net
+    restart: unless-stopped
+
+  unitree_go1:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.go1
+      args:
+        ROS_DISTRO: ${GO1_ROS_DISTRO:-humble}
+    image: warehouse/unitree-go1:${GO1_ROS_DISTRO:-humble}
+    container_name: unitree_go1_ros2
+    environment:
+      - ROS_DISTRO=${GO1_ROS_DISTRO:-humble}
+      - ROS_DOMAIN_ID=22
+      - UNITREE_GO1_IP=${UNITREE_GO1_IP:-192.168.123.161}
+    ports:
+      - "9092:9092"
+    networks:
+      - go1_dds_net
+      - agent_bridge_net
+    restart: unless-stopped
+
+  mcp_agent_hub:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.agent
+    image: warehouse/physical-ai-agent:latest
+    container_name: warehouse_mcp_agent_hub
+    environment:
+      - WAREHOUSE_BRIDGE_MODE=${WAREHOUSE_BRIDGE_MODE:-rosbridge}
+      - TRACER_ROSBRIDGE_URL=${TRACER_ROSBRIDGE_URL:-ws://tracer_amr:9091}
+      - GO1_ROSBRIDGE_URL=${GO1_ROSBRIDGE_URL:-ws://unitree_go1:9092}
+      - TRACER_ROS_DISTRO=${TRACER_ROS_DISTRO:-jazzy}
+      - GO1_ROS_DISTRO=${GO1_ROS_DISTRO:-humble}
+      - VLLM_VLM_BASE_URL=${VLLM_VLM_BASE_URL:-http://vllm_workstation:8001/v1}
+      - VLLM_PLANNER_BASE_URL=${VLLM_PLANNER_BASE_URL:-http://vllm_workstation:8002/v1}
+      - JETSON_OLLAMA_BASE_URL=${JETSON_OLLAMA_BASE_URL:-http://jetson_edge_ollama:11434/v1}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+    ports:
+      - "8080:8080"
+    networks:
+      - agent_bridge_net
+    restart: unless-stopped
+
+  # Optional Headless MuJoCo 4.0 Multi-Robot Physics Container (drop-in replacement for 9091/9092)
+  mujoco_sim:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.sim
+    image: warehouse/mujoco-sim:latest
+    container_name: warehouse_mujoco_sim
+    profiles: ["sim"]
+    ports:
+      - "19091:9091"
+      - "19092:9092"
+    networks:
+      - agent_bridge_net
+
+  # Optional On-Robot / Edge Open-Weights VLM Server (Gemma 4 26B-A4B / E4B via Ollama)
+  jetson_edge_ollama:
+    image: ollama/ollama:latest
+    container_name: jetson_edge_ollama
+    profiles: ["edge-vlm"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_weights:/root/.ollama
+    networks:
+      - agent_bridge_net
+
+  # Optional Workstation / DGX Open-Weights Server (Qwen3.8-VL / DeepSeek-V4-Pro / GLM-5.3 via vLLM)
+  vllm_workstation:
+    image: vllm/vllm-openai:latest
+    container_name: vllm_workstation
+    profiles: ["workstation-vlm"]
+    command: >
+      --model ${LOCAL_VLM_MODEL:-Qwen/Qwen3.8-VL-32B-Instruct}
+      --enable-auto-tool-choice
+      --tool-call-parser hermes
+      --port 8001
+    ports:
+      - "8001:8001"
+    networks:
+      - agent_bridge_net
+
+networks:
+  # Isolated DDS networks guarantee Humble <-> Jazzy DDS packets never collide across robots
+  tracer_dds_net:
+    driver: bridge
+  go1_dds_net:
+    driver: bridge
+  agent_bridge_net:
+    driver: bridge
+
+volumes:
+  ollama_weights:

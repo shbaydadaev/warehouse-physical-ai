@@ -1,0 +1,241 @@
+# Hybrid Cloud (Gemini / Claude / GPT) + Workstation Open-Weights + Jetson Edge Model Matrix
+# Supports Google Gemini API, Anthropic Claude API, OpenAI API, and OpenAI-compatible
+# local servers (vLLM, SGLang, Ollama, llama.cpp, TensorRT-LLM).
+
+default_mode: "hybrid" # options: cloud, local_workstation, edge_only, hybrid, offline_rehearsal
+
+role_assignments:
+  # High-level multi-robot DAG planning, ROS 2 / BehaviorTree code synthesis, failure recovery
+  fleet_planner:
+    primary: "deepseek_v4_pro_local"
+    fallbacks:
+      - "claude_opus_5_5_cloud"
+      - "gpt_6_2_astra_cloud"
+      - "gemini_4_carbon_cloud"
+      - "glm_5_3_local"
+      - "gemma_4_edge_moe"
+
+  # Multimodal VLM spatial grounding, rack anomaly detection, active-vision pointing
+  perception_vlm:
+    primary: "qwen3_8_vl_local"
+    fallbacks:
+      - "gemini_robotics_er2_cloud"
+      - "gpt_6_2_astra_cloud"
+      - "claude_sonnet_5_5_cloud"
+      - "llama_4_scout_local"
+      - "gemma_4_edge_moe"
+
+  # Fast low-latency MCP tool-calling for Go1 & Tracer 1.0 sub-agents
+  robot_tool_caller:
+    primary: "qwen3_8_flash_local"
+    fallbacks:
+      - "gemini_3_8_flash_cloud"
+      - "claude_sonnet_5_5_cloud"
+      - "gpt_6_2_sol_cloud"
+      - "glm_5_3_flash_local"
+      - "gemma_4_edge_moe"
+
+  # Long-horizon warehouse episode memory & cross-shift audit analysis
+  long_horizon_memory:
+    primary: "kimi_k3_local"
+    fallbacks:
+      - "claude_fable_5_2_cloud"
+      - "gemini_4_carbon_cloud"
+      - "deepseek_v4_pro_local"
+      - "llama_4_scout_local"
+
+  # On-robot disconnected / Wi-Fi drop fallback running on Jetson AGX Orin / Thor
+  edge_fallback:
+    primary: "gemma_4_edge_moe"
+    fallbacks:
+      - "gemma_4_e4b_nano"
+
+providers:
+  # =========================================================================
+  # 1. Cloud Frontier Models (Google Gemini, Anthropic Claude, OpenAI GPT)
+  # =========================================================================
+  gemini_robotics_er2_cloud:
+    provider: "google_genai"
+    model: "gemini-robotics-er-2-preview"
+    api_key_env: "GEMINI_API_KEY"
+    temperature: 0.1
+    max_tokens: 4096
+    capabilities: ["vision", "video", "audio", "spatial_pointing", "embodied_reasoning", "tool_calling"]
+    notes: "Google DeepMind Embodied Reasoning VLM for spatial 2D/3D pointing, video task tracking, and robot function calls."
+
+  gemini_4_carbon_cloud:
+    provider: "google_genai"
+    model: "gemini-4-carbon"
+    api_key_env: "GEMINI_API_KEY"
+    temperature: 0.1
+    max_tokens: 8192
+    capabilities: ["vision", "video", "audio", "reasoning", "coding", "tool_calling", "long_context_1m"]
+    notes: "1M-context native multimodal (text/image/video/audio) Gemini 4 flagship for fleet planning and coding."
+
+  gemini_3_8_flash_cloud:
+    provider: "google_genai"
+    model: "gemini-3.8-flash"
+    api_key_env: "GEMINI_API_KEY"
+    temperature: 0.0
+    max_tokens: 2048
+    capabilities: ["vision", "video", "tool_calling", "low_latency"]
+    notes: "Low-latency multimodal Gemini Flash tier for high-frequency System-2 tool dispatch."
+
+  claude_opus_5_5_cloud:
+    provider: "anthropic"
+    model: "claude-opus-5-5"
+    api_key_env: "ANTHROPIC_API_KEY"
+    temperature: 0.1
+    max_tokens: 4096
+    capabilities: ["vision", "reasoning", "coding", "tool_calling", "long_context_1m"]
+    notes: "Anthropic flagship for complex agentic coding, ROS 2 C++/Python synthesis, and multi-agent orchestration."
+
+  claude_sonnet_5_5_cloud:
+    provider: "anthropic"
+    model: "claude-sonnet-5-5"
+    api_key_env: "ANTHROPIC_API_KEY"
+    temperature: 0.1
+    max_tokens: 4096
+    capabilities: ["vision", "reasoning", "coding", "tool_calling", "low_latency"]
+    notes: "Balanced production Claude model with adaptive thinking and strict MCP schema reliability."
+
+  claude_fable_5_2_cloud:
+    provider: "anthropic"
+    model: "claude-fable-5-2"
+    api_key_env: "ANTHROPIC_API_KEY"
+    temperature: 0.1
+    max_tokens: 8192
+    capabilities: ["vision", "deep_reasoning", "coding", "tool_calling", "long_context_1m"]
+    notes: "Long-horizon technical reasoning model for formal warehouse safety verification and recovery planning."
+
+  gpt_6_2_astra_cloud:
+    provider: "openai"
+    model: "gpt-6.2-astra"
+    api_key_env: "OPENAI_API_KEY"
+    temperature: 0.1
+    max_tokens: 4096
+    capabilities: ["vision", "reasoning", "coding", "active_vision", "tool_calling"]
+    notes: "OpenAI flagship embodied reasoning & coding model validated across mobile bases (AgileX Tracer) and Unitree platforms."
+
+  gpt_6_2_sol_cloud:
+    provider: "openai"
+    model: "gpt-6.2-sol"
+    api_key_env: "OPENAI_API_KEY"
+    temperature: 0.0
+    max_tokens: 2048
+    capabilities: ["vision", "tool_calling", "low_latency"]
+    notes: "Fast routine multi-step OpenAI model for responsive MCP tool execution."
+
+  gpt_4o_cloud:
+    provider: "openai"
+    model: "gpt-4o"
+    api_key_env: "OPENAI_API_KEY"
+    temperature: 0.1
+    max_tokens: 4096
+    capabilities: ["vision", "reasoning", "tool_calling"]
+    notes: "Widely supported OpenAI multimodal baseline."
+
+  # =========================================================================
+  # 2. Workstation / DGX Open-Weights (vLLM / SGLang OpenAI-compatible)
+  # =========================================================================
+  qwen3_8_vl_local:
+    provider: "openai_compatible"
+    model: "Qwen/Qwen3.8-VL-32B-Instruct"
+    base_url_env: "VLLM_VLM_BASE_URL"
+    default_base_url: "http://localhost:8001/v1"
+    api_key_env: "LOCAL_API_KEY"
+    temperature: 0.1
+    max_tokens: 2048
+    capabilities: ["vision", "spatial_grounding", "tool_calling", "embodied_control"]
+    notes: "Top open-weight embodied VLM for spatial grounding, rack inspection, and RoboDojo-class robot harnesses."
+
+  qwen3_8_flash_local:
+    provider: "openai_compatible"
+    model: "Qwen/Qwen3.8-Flash-Next"
+    base_url_env: "VLLM_FAST_BASE_URL"
+    default_base_url: "http://localhost:8001/v1"
+    api_key_env: "LOCAL_API_KEY"
+    temperature: 0.0
+    max_tokens: 1536
+    capabilities: ["vision", "tool_calling", "low_latency"]
+    notes: "High-speed multimodal open-weight tool-calling agent for closed-loop System-2 supervision over ROS 2."
+
+  deepseek_v4_pro_local:
+    provider: "openai_compatible"
+    model: "deepseek-ai/DeepSeek-V4-Pro"
+    base_url_env: "VLLM_PLANNER_BASE_URL"
+    default_base_url: "http://localhost:8002/v1"
+    api_key_env: "DEEPSEEK_API_KEY"
+    temperature: 0.1
+    max_tokens: 4096
+    capabilities: ["reasoning", "coding", "tool_calling", "long_context_1m"]
+    notes: "MIT-licensed MoE (49B active) excelling at multi-robot DAG planning, ROS 2 code generation, and formal constraint verification."
+
+  glm_5_3_local:
+    provider: "openai_compatible"
+    model: "zai-org/GLM-5.3"
+    base_url_env: "VLLM_GLM_BASE_URL"
+    default_base_url: "http://localhost:8003/v1"
+    api_key_env: "GLM_API_KEY"
+    temperature: 0.1
+    max_tokens: 2048
+    capabilities: ["reasoning", "coding", "tool_calling"]
+    notes: "200K sparse-attention open-weight agent model with strong multi-turn MCP schema adherence."
+
+  glm_5_3_flash_local:
+    provider: "openai_compatible"
+    model: "zai-org/GLM-5.3-Flash"
+    base_url_env: "VLLM_GLM_BASE_URL"
+    default_base_url: "http://localhost:8003/v1"
+    api_key_env: "GLM_API_KEY"
+    temperature: 0.0
+    max_tokens: 1024
+    capabilities: ["tool_calling", "low_latency"]
+    notes: "Lightweight single-GPU agent dispatcher for rapid ROS 2 tool selection."
+
+  kimi_k3_local:
+    provider: "openai_compatible"
+    model: "moonshotai/Kimi-K3"
+    base_url_env: "KIMI_BASE_URL"
+    default_base_url: "http://localhost:8004/v1"
+    api_key_env: "KIMI_API_KEY"
+    temperature: 0.1
+    max_tokens: 4096
+    capabilities: ["long_horizon_agent", "tool_calling", "reasoning"]
+    notes: "Long-horizon multi-step agentic planner across full-shift warehouse logs."
+
+  llama_4_scout_local:
+    provider: "openai_compatible"
+    model: "meta-llama/Llama-4-Scout-17B-16E-Instruct"
+    base_url_env: "VLLM_LLAMA_BASE_URL"
+    default_base_url: "http://localhost:8005/v1"
+    api_key_env: "LOCAL_API_KEY"
+    temperature: 0.1
+    max_tokens: 2048
+    capabilities: ["multi_image_vision", "long_context", "tool_calling"]
+    notes: "17B-active MoE natively fusing multi-camera feeds (e.g., Unitree Go1 5x stereo cameras)."
+
+  # =========================================================================
+  # 3. On-Robot Edge Compute (NVIDIA Jetson AGX Orin 64GB / Orin NX / Thor)
+  # =========================================================================
+  gemma_4_edge_moe:
+    provider: "openai_compatible"
+    model: "gemma4:26b-a4b"
+    base_url_env: "JETSON_OLLAMA_BASE_URL"
+    default_base_url: "http://localhost:11434/v1"
+    api_key_env: "OLLAMA_API_KEY"
+    temperature: 0.0
+    max_tokens: 1024
+    capabilities: ["vision", "visual_pointing", "ocr", "tool_calling", "edge_jetson"]
+    notes: "Gemma 4 26B MoE with only 3.8B active parameters; ideal for Jetson AGX Orin 64GB local VLM + barcode OCR + MCP tool use."
+
+  gemma_4_e4b_nano:
+    provider: "openai_compatible"
+    model: "gemma4:e4b"
+    base_url_env: "JETSON_OLLAMA_BASE_URL"
+    default_base_url: "http://localhost:11434/v1"
+    api_key_env: "OLLAMA_API_KEY"
+    temperature: 0.0
+    max_tokens: 768
+    capabilities: ["vision", "audio_asr", "tool_calling", "edge_jetson_nx"]
+    notes: "Compact on-robot Gemma 4 E4B for Jetson Orin NX 16GB (fits alongside Go1/Tracer perception nodes)."

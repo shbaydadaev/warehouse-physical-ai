@@ -1,0 +1,22 @@
+# Decoupled Physical AI Agent Container (MCP Server + Safety Verifier + LangGraph Orchestrator)
+# Communicates with Tracer 1.0 (port 9091) and Unitree Go1 (port 9092) across any ROS 2 distro mix,
+# or runs directly against in-process MuJoCo 4.0 physics (`WAREHOUSE_BRIDGE_MODE=mujoco`).
+
+FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    WAREHOUSE_BRIDGE_MODE=rosbridge
+
+WORKDIR /app
+
+COPY pyproject.toml README.md /app/
+COPY config /app/config
+COPY sim /app/sim
+COPY src /app/src
+
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir .
+
+EXPOSE 8080
+
+CMD ["warehouse-mcp-server", "--transport", "streamable-http"]

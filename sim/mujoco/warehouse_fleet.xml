@@ -1,0 +1,210 @@
+<mujoco model="warehouse_tracer1_and_unitree_go1">
+  <compiler angle="radian" coordinate="local" autolimits="true"/>
+  <option timestep="0.002" gravity="0 0 -9.81" integrator="implicitfast"/>
+
+  <visual>
+    <headlight diffuse="0.7 0.7 0.7" ambient="0.35 0.35 0.35" specular="0.2 0.2 0.2"/>
+  </visual>
+
+  <asset>
+    <texture name="grid_tex" type="2d" builtin="checker" rgb1="0.22 0.25 0.28" rgb2="0.28 0.31 0.35" width="512" height="512"/>
+    <material name="concrete_mat" texture="grid_tex" texrepeat="20 20" reflectance="0.08"/>
+    <material name="rack_mat" rgba="0.18 0.38 0.68 1"/>
+    <material name="mezzanine_mat" rgba="0.42 0.45 0.50 1"/>
+    <material name="hazard_mat" rgba="0.82 0.45 0.12 1"/>
+    <material name="restricted_mat" rgba="0.78 0.18 0.18 1"/>
+    <material name="tracer_mat" rgba="0.15 0.17 0.20 1"/>
+    <material name="tote_mat" rgba="0.12 0.58 0.36 1"/>
+    <material name="go1_mat" rgba="0.86 0.88 0.90 1"/>
+    <material name="go1_leg_mat" rgba="0.22 0.24 0.27 1"/>
+  </asset>
+
+  <worldbody>
+    <light pos="25 18 14" dir="0 0 -1" directional="true"/>
+
+    <!-- Warehouse Flat Concrete Floor (-5..60 x -5..40) -->
+    <geom name="warehouse_floor" type="plane" pos="27.5 17.5 0" size="35 25 0.1" material="concrete_mat" friction="1.0 0.005 0.0001"/>
+
+    <!--Semantic Zone Landmarks & Warehouse Structures -->
+    <site name="zone_charging_bay" pos="2.0 2.0 0.02" size="0.6 0.6 0.01" type="box" rgba="0.1 0.8 0.3 0.4"/>
+    <site name="zone_dock_a" pos="4.0 5.0 0.02" size="1.0 1.0 0.01" type="box" rgba="0.2 0.6 0.9 0.4"/>
+    <site name="zone_aisle_1" pos="18.0 8.0 0.02" size="1.0 1.0 0.01" type="box" rgba="0.2 0.6 0.9 0.4"/>
+    <site name="zone_aisle_3" pos="32.0 16.0 0.02" size="1.0 1.0 0.01" type="box" rgba="0.2 0.6 0.9 0.4"/>
+
+    <!-- Storage Racks along Aisle 1 & Aisle 3 -->
+    <geom name="rack_aisle1_north" type="box" pos="18.0 10.5 1.2" size="5.0 0.6 1.2" material="rack_mat"/>
+    <geom name="rack_aisle1_south" type="box" pos="18.0 5.5 1.2" size="5.0 0.6 1.2" material="rack_mat"/>
+    <geom name="rack_aisle3_north" type="box" pos="32.0 18.5 1.2" size="6.0 0.6 1.2" material="rack_mat"/>
+    <geom name="rack_aisle3_south" type="box" pos="32.0 13.5 1.2" size="6.0 0.6 1.2" material="rack_mat"/>
+
+    <!-- Mezzanine B-2 Stair Flight & Inspection Platform (24 deg slope) -->
+    <geom name="mezzanine_step_1" type="box" pos="39.6 28.0 0.08" size="0.3 1.2 0.08" material="mezzanine_mat"/>
+    <geom name="mezzanine_step_2" type="box" pos="40.2 28.0 0.24" size="0.3 1.2 0.08" material="mezzanine_mat"/>
+    <geom name="mezzanine_step_3" type="box" pos="40.8 28.0 0.40" size="0.3 1.2 0.08" material="mezzanine_mat"/>
+    <geom name="mezzanine_platform_b2" type="box" pos="42.4 28.0 0.28" size="1.5 1.8 0.28" material="mezzanine_mat"/>
+    <geom name="pallet_b2_14" type="box" pos="43.2 28.0 0.80" size="0.4 0.5 0.24" material="hazard_mat"/>
+
+    <!-- Spill / Cable Hazard Sector (11 deg ramp > Tracer 8 deg gradeability) -->
+    <geom name="spill_hazard_ramp" type="box" pos="26.0 24.0 0.15" euler="0 -0.192 0" size="1.8 1.5 0.15" material="hazard_mat"/>
+
+    <!-- Active Human Forklift Keep-Out Lane -->
+    <body name="human_forklift_actor" pos="15.0 30.0 0.0">
+      <geom name="forklift_zone_marker" type="box" pos="0 0 0.01" size="2.0 2.0 0.01" contype="0" conaffinity="0" material="restricted_mat"/>
+      <geom name="human_worker_proxy" type="cylinder" pos="0 0 0.85" size="0.28 0.85" material="restricted_mat"/>
+    </body>
+
+    <!-- ================================================================== -->
+    <!-- ROBOT 1: Tracer 1.0 Warehouse AMR (Wheeled Differential Base)      -->
+    <!-- ================================================================== -->
+    <body name="tracer_1_base" pos="4.0 5.0 0.15">
+      <freejoint name="tracer_root"/>
+      <inertial pos="0 0 0" mass="32.0" diaginertia="1.45 1.85 2.40"/>
+      <geom name="tracer_chassis" type="box" size="0.34 0.27 0.09" material="tracer_mat"/>
+
+      <!-- Caster stabilization spheres (low friction) -->
+      <geom name="tracer_caster_front" type="sphere" pos="0.26 0 -0.11" size="0.04" friction="0.02 0.001 0.0001"/>
+      <geom name="tracer_caster_rear" type="sphere" pos="-0.26 0 -0.11" size="0.04" friction="0.02 0.001 0.0001"/>
+
+      <!-- Left & Right Differential Hub-Motor Wheels (radius=0.08m, track=0.52m) -->
+      <body name="tracer_left_wheel_link" pos="0 0.26 -0.07">
+        <joint name="tracer_left_wheel" type="hinge" axis="0 1 0" damping="0.4"/>
+        <geom name="tracer_left_tire" type="cylinder" size="0.08 0.025" euler="1.5708 0 0" friction="1.4 0.01 0.001" rgba="0.1 0.1 0.1 1" mass="1.8"/>
+      </body>
+      <body name="tracer_right_wheel_link" pos="0 -0.26 -0.07">
+        <joint name="tracer_right_wheel" type="hinge" axis="0 1 0" damping="0.4"/>
+        <geom name="tracer_right_tire" type="cylinder" size="0.08 0.025" euler="1.5708 0 0" friction="1.4 0.01 0.001" rgba="0.1 0.1 0.1 1" mass="1.8"/>
+      </body>
+
+      <!-- Dynamic Payload Bay (mass updated at runtime up to 100kg) -->
+      <body name="tracer_payload_tote" pos="0 0 0.16">
+        <inertial pos="0 0 0" mass="0.5" diaginertia="0.02 0.02 0.02"/>
+        <geom name="tracer_tote_geom" type="box" size="0.25 0.22 0.07" material="tote_mat"/>
+      </body>
+
+      <!-- Tracer Sensors: 2D Safety LiDAR rays, IMU site, RGB-D camera -->
+      <site name="tracer_imu_site" pos="0 0 0.05" size="0.02"/>
+      <site name="tracer_lidar_front_site" pos="0.35 0 0.06" euler="0 1.5708 0" size="0.015"/>
+      <camera name="tracer_front_rgbd" pos="0.34 0 0.12" euler="0 -1.5708 -1.5708" fovy="68"/>
+    </body>
+
+    <!-- ================================================================== -->
+    <!-- ROBOT 2: Unitree Go1 Quadruped (12-DoF Articulated Legged Scout)   -->
+    <!-- ================================================================== -->
+    <body name="unitree_go1_trunk" pos="2.0 2.0 0.33">
+      <freejoint name="go1_root"/>
+      <inertial pos="0.01 0 0" mass="5.2" diaginertia="0.033 0.098 0.112"/>
+      <geom name="go1_trunk_geom" type="box" size="0.22 0.095 0.058" material="go1_mat"/>
+
+      <site name="go1_imu_site" pos="0 0 0" size="0.02"/>
+      <site name="go1_lidar_front_site" pos="0.23 0 0.03" euler="0 1.5708 0" size="0.012"/>
+
+      <!-- Go1 5x Multimodal Stereo/Fisheye/Depth Camera Array -->
+      <camera name="go1_front_stereo" pos="0.23 0 0.03" euler="0 -1.5708 -1.5708" fovy="75"/>
+      <camera name="go1_chin_depth" pos="0.21 0 -0.04" euler="0 -1.25 -1.5708" fovy="80"/>
+      <camera name="go1_left_fisheye" pos="0.04 0.10 0.02" euler="0 -1.5708 0" fovy="110"/>
+      <camera name="go1_right_fisheye" pos="0.04 -0.10 0.02" euler="0 1.5708 3.1416" fovy="110"/>
+      <camera name="go1_belly" pos="0.0 0 -0.06" euler="0 0 0" fovy="95"/>
+
+      <!-- Front Left Leg (FL) -->
+      <body name="go1_fl_hip" pos="0.188 0.047 0">
+        <joint name="fl_hip_joint" type="hinge" axis="1 0 0" range="-0.86 0.86" damping="1.2"/>
+        <geom type="sphere" size="0.03" pos="0 0.04 0" material="go1_leg_mat" mass="0.55"/>
+        <body name="go1_fl_thigh" pos="0 0.08 0">
+          <joint name="fl_thigh_joint" type="hinge" axis="0 1 0" range="-0.68 2.40" damping="1.5"/>
+          <geom type="capsule" fromto="0 0 0 -0.02 0 -0.16" size="0.022" material="go1_leg_mat" mass="0.85"/>
+          <body name="go1_fl_calf" pos="-0.02 0 -0.16">
+            <joint name="fl_calf_joint" type="hinge" axis="0 1 0" range="-2.72 -0.84" damping="1.5"/>
+            <geom type="capsule" fromto="0 0 0 0.02 0 -0.15" size="0.018" material="go1_leg_mat" mass="0.25"/>
+            <geom name="fl_foot_geom" type="sphere" pos="0.02 0 -0.155" size="0.024" friction="1.2 0.01 0.001" rgba="0.1 0.1 0.1 1"/>
+            <site name="fl_foot_site" pos="0.02 0 -0.155" size="0.026"/>
+          </body>
+        </body>
+      </body>
+
+      <!-- Front Right Leg (FR) -->
+      <body name="go1_fr_hip" pos="0.188 -0.047 0">
+        <joint name="fr_hip_joint" type="hinge" axis="1 0 0" range="-0.86 0.86" damping="1.2"/>
+        <geom type="sphere" size="0.03" pos="0 -0.04 0" material="go1_leg_mat" mass="0.55"/>
+        <body name="go1_fr_thigh" pos="0 -0.08 0">
+          <joint name="fr_thigh_joint" type="hinge" axis="0 1 0" range="-0.68 2.40" damping="1.5"/>
+          <geom type="capsule" fromto="0 0 0 -0.02 0 -0.16" size="0.022" material="go1_leg_mat" mass="0.85"/>
+          <body name="go1_fr_calf" pos="-0.02 0 -0.16">
+            <joint name="fr_calf_joint" type="hinge" axis="0 1 0" range="-2.72 -0.84" damping="1.5"/>
+            <geom type="capsule" fromto="0 0 0 0.02 0 -0.15" size="0.018" material="go1_leg_mat" mass="0.25"/>
+            <geom name="fr_foot_geom" type="sphere" pos="0.02 0 -0.155" size="0.024" friction="1.2 0.01 0.001" rgba="0.1 0.1 0.1 1"/>
+            <site name="fr_foot_site" pos="0.02 0 -0.155" size="0.026"/>
+          </body>
+        </body>
+      </body>
+
+      <!-- Rear Left Leg (RL) -->
+      <body name="go1_rl_hip" pos="-0.188 0.047 0">
+        <joint name="rl_hip_joint" type="hinge" axis="1 0 0" range="-0.86 0.86" damping="1.2"/>
+        <geom type="sphere" size="0.03" pos="0 0.04 0" material="go1_leg_mat" mass="0.55"/>
+        <body name="go1_rl_thigh" pos="0 0.08 0">
+          <joint name="rl_thigh_joint" type="hinge" axis="0 1 0" range="-0.68 2.40" damping="1.5"/>
+          <geom type="capsule" fromto="0 0 0 -0.02 0 -0.16" size="0.022" material="go1_leg_mat" mass="0.85"/>
+          <body name="go1_rl_calf" pos="-0.02 0 -0.16">
+            <joint name="rl_calf_joint" type="hinge" axis="0 1 0" range="-2.72 -0.84" damping="1.5"/>
+            <geom type="capsule" fromto="0 0 0 0.02 0 -0.15" size="0.018" material="go1_leg_mat" mass="0.25"/>
+            <geom name="rl_foot_geom" type="sphere" pos="0.02 0 -0.155" size="0.024" friction="1.2 0.01 0.001" rgba="0.1 0.1 0.1 1"/>
+            <site name="rl_foot_site" pos="0.02 0 -0.155" size="0.026"/>
+          </body>
+        </body>
+      </body>
+
+      <!-- Rear Right Leg (RR) -->
+      <body name="go1_rr_hip" pos="-0.188 -0.047 0">
+        <joint name="rr_hip_joint" type="hinge" axis="1 0 0" range="-0.86 0.86" damping="1.2"/>
+        <geom type="sphere" size="0.03" pos="0 -0.04 0" material="go1_leg_mat" mass="0.55"/>
+        <body name="go1_rr_thigh" pos="0 -0.08 0">
+          <joint name="rr_thigh_joint" type="hinge" axis="0 1 0" range="-0.68 2.40" damping="1.5"/>
+          <geom type="capsule" fromto="0 0 0 -0.02 0 -0.16" size="0.022" material="go1_leg_mat" mass="0.85"/>
+          <body name="go1_rr_calf" pos="-0.02 0 -0.16">
+            <joint name="rr_calf_joint" type="hinge" axis="0 1 0" range="-2.72 -0.84" damping="1.5"/>
+            <geom type="capsule" fromto="0 0 0 0.02 0 -0.15" size="0.018" material="go1_leg_mat" mass="0.25"/>
+            <geom name="rr_foot_geom" type="sphere" pos="0.02 0 -0.155" size="0.024" friction="1.2 0.01 0.001" rgba="0.1 0.1 0.1 1"/>
+            <site name="rr_foot_site" pos="0.02 0 -0.155" size="0.026"/>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <!-- Tracer 1.0 Differential Wheel Velocity Actuators (rad/s) -->
+    <velocity name="tracer_left_vel" joint="tracer_left_wheel" kv="45.0" ctrlrange="-30 30"/>
+    <velocity name="tracer_right_vel" joint="tracer_right_wheel" kv="45.0" ctrlrange="-30 30"/>
+
+    <!-- Unitree Go1 12-DoF Joint PD Position Actuators -->
+    <position name="fl_hip_act" joint="fl_hip_joint" kp="110" kv="3.5" ctrlrange="-0.86 0.86"/>
+    <position name="fl_thigh_act" joint="fl_thigh_joint" kp="110" kv="3.5" ctrlrange="-0.68 2.40"/>
+    <position name="fl_calf_act" joint="fl_calf_joint" kp="110" kv="3.5" ctrlrange="-2.72 -0.84"/>
+
+    <position name="fr_hip_act" joint="fr_hip_joint" kp="110" kv="3.5" ctrlrange="-0.86 0.86"/>
+    <position name="fr_thigh_act" joint="fr_thigh_joint" kp="110" kv="3.5" ctrlrange="-0.68 2.40"/>
+    <position name="fr_calf_act" joint="fr_calf_joint" kp="110" kv="3.5" ctrlrange="-2.72 -0.84"/>
+
+    <position name="rl_hip_act" joint="rl_hip_joint" kp="110" kv="3.5" ctrlrange="-0.86 0.86"/>
+    <position name="rl_thigh_act" joint="rl_thigh_joint" kp="110" kv="3.5" ctrlrange="-0.68 2.40"/>
+    <position name="rl_calf_act" joint="rl_calf_joint" kp="110" kv="3.5" ctrlrange="-2.72 -0.84"/>
+
+    <position name="rr_hip_act" joint="rr_hip_joint" kp="110" kv="3.5" ctrlrange="-0.86 0.86"/>
+    <position name="rr_thigh_act" joint="rr_thigh_joint" kp="110" kv="3.5" ctrlrange="-0.68 2.40"/>
+    <position name="rr_calf_act" joint="rr_calf_joint" kp="110" kv="3.5" ctrlrange="-2.72 -0.84"/>
+  </actuator>
+
+  <sensor>
+    <rangefinder name="tracer_lidar_front" site="tracer_lidar_front_site" cutoff="25.0"/>
+    <gyro name="tracer_gyro" site="tracer_imu_site"/>
+    <accelerometer name="tracer_accel" site="tracer_imu_site"/>
+
+    <rangefinder name="go1_lidar_front" site="go1_lidar_front_site" cutoff="25.0"/>
+    <framequat name="go1_quat" objtype="site" objname="go1_imu_site"/>
+    <gyro name="go1_gyro" site="go1_imu_site"/>
+    <touch name="go1_fl_touch" site="fl_foot_site"/>
+    <touch name="go1_fr_touch" site="fr_foot_site"/>
+    <touch name="go1_rl_touch" site="rl_foot_site"/>
+    <touch name="go1_rr_touch" site="rr_foot_site"/>
+  </sensor>
+</mujoco>

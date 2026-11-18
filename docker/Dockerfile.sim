@@ -1,0 +1,21 @@
+# Headless MuJoCo 4.0 Multi-Robot Physics Container
+# Exposes rosbridge-compatible WebSocket endpoints on 9091 (Tracer 1.0) and 9092 (Unitree Go1)
+# so `mcp_agent_hub` can run full physics closed-loop tests without physical robots attached.
+
+FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+COPY pyproject.toml README.md /app/
+COPY config /app/config
+COPY sim /app/sim
+COPY src /app/src
+
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir .
+
+EXPOSE 9091 9092
+
+CMD ["warehouse-sim-server", "--host", "0.0.0.0", "--tracer-port", "9091", "--go1-port", "9092"]

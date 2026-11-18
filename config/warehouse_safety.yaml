@@ -1,0 +1,90 @@
+# Deterministic Warehouse Geofencing, Terrain & Kinematic Envelopes
+# Validated before ANY ROS 2 / MCP command reaches Tracer 1.0 or Unitree Go1.
+
+warehouse_bounds:
+  x_min: -5.0
+  x_max: 60.0
+  y_min: -5.0
+  y_max: 40.0
+
+human_proximity_stop_m: 1.2
+min_dispatch_battery_pct: 20.0
+critical_battery_pct: 12.0
+
+zones:
+  dock_a:
+    x: 4.0
+    y: 5.0
+    terrain: "flat_concrete"
+    human_occupied: false
+    restricted: false
+    description: "Inbound/outbound pallet & tote loading dock A"
+  aisle_1:
+    x: 18.0
+    y: 8.0
+    terrain: "flat_concrete"
+    human_occupied: false
+    restricted: false
+    description: "High-throughput flat warehouse storage aisle 1"
+  aisle_3:
+    x: 32.0
+    y: 16.0
+    terrain: "flat_concrete"
+    human_occupied: false
+    restricted: false
+    description: "Primary fulfillment staging aisle 3"
+  mezzanine_b2:
+    x: 42.0
+    y: 28.0
+    terrain: "stairs_and_grating"
+    slope_deg: 24.0
+    human_occupied: false
+    restricted: false
+    description: "Elevated mezzanine inspection rack B-2 (requires stair traversal)"
+  spill_hazard_bay:
+    x: 26.0
+    y: 24.0
+    terrain: "uneven_debris"
+    slope_deg: 11.0
+    human_occupied: false
+    restricted: false
+    description: "Uneven inspection sector with floor cables and ramp > 8 deg"
+  forklift_lane_human:
+    x: 15.0
+    y: 30.0
+    terrain: "flat_concrete"
+    human_occupied: true
+    restricted: true
+    description: "Active human-operated forklift crossover lane (keep-out)"
+  charging_bay:
+    x: 2.0
+    y: 2.0
+    terrain: "flat_concrete"
+    human_occupied: false
+    restricted: false
+    description: "Autonomous wireless & contact charging station"
+
+robots:
+  tracer_1:
+    embodiment: "wheeled_differential_amr"
+    ros_namespace: "/tracer_1"
+    max_linear_vel_mps: 1.5        # Warehouse safety cap (hardware max 2.0 m/s)
+    max_angular_vel_rps: 1.2
+    max_payload_kg: 100.0          # Tracer 1.0 rated indoor payload limit
+    max_slope_deg: 8.0             # Differential hub-motor chassis gradeability limit
+    allowed_terrains: ["flat_concrete"]
+    max_motor_temp_c: 70.0
+
+  unitree_go1:
+    embodiment: "quadruped_legged"
+    ros_namespace: "/unitree_go1"
+    max_linear_vel_mps: 1.8        # Indoor trot cap (stair gait capped separately at 0.5 m/s)
+    max_stair_vel_mps: 0.5
+    max_angular_vel_rps: 1.8
+    max_payload_kg: 5.0            # Go1 Edu sensor/light inspection payload limit
+    max_slope_deg: 35.0
+    allowed_terrains: ["flat_concrete", "stairs_and_grating", "uneven_debris"]
+    allowed_gaits: ["idle", "stand", "trot", "climb_stairs", "damping"]
+    body_height_range_m: [0.18, 0.40]
+    max_body_tilt_rad: 0.38
+    max_motor_temp_c: 75.0

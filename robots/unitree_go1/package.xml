@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>unitree_go1_agent_bridge</name>
+  <version>0.1.0</version>
+  <description>Isolated ROS 2 agent bridge for Unitree Go1 Quadruped (supports Humble, Foxy, Jazzy)</description>
+  <maintainer email="robotics@example.com">Warehouse Physical AI</maintainer>
+  <license>Apache-2.0</license>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>rosbridge_server</exec_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>
